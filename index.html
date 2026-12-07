@@ -630,7 +630,7 @@
 1. 林床に横たわっている切捨て間伐材や倒木は評価対象から除外し、立っている残存立木のみを評価してください。
 2. 写真に写りにくい「樹幹上部（梢端部）の細径・節の多い部分」や「根元の玉切りロス」も必ず材積として考慮し、A材を過大評価せず現実的な出材割合（5%刻み程度・各パターン合計100%）で推定してください。
 3. 複数枚の写真がある場合は、特定の1本ではなく林分全体の平均的な傾向として統合評価してください。
-4. 計算式は日本語テキストで記載し、LaTeX形式（$記号など）は使用しないでください。`;
+4. 計算式は必ず通常の日本語テキストと「×」「＝」で記載し、$記号や\\timesなどのLaTeX数式記法は一切使用しないでください。`;
 
     const PROMPT_RANK_MODE = `あなたは日本の林業現場・原木市場・造材（採材）に精通した熟練の林業技術者です。
 添付された林内写真および以下の【与件・現地情報】をもとに、この林分を主伐・造材した場合の「丸太の材質別出材割合（材積ベース、合計100%）」を2つの造材パターンについて同時に推定してください。
@@ -1104,6 +1104,34 @@ ${COMMON_GRADE_RULES}
         return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 
+    // AI出力に混入したLaTeX数式記号（$...$ や \times, ~ 等）を通常の日本語表記へ自動整形
+    function cleanLatexMath(text) {
+        if (!text) return "";
+        const formatMathBody = (body) => {
+            return body
+                .replace(/\\times/g, ' × ')
+                .replace(/\\div/g, ' ÷ ')
+                .replace(/\\approx/g, '約 ')
+                .replace(/\\pm/g, '±')
+                .replace(/\\cdot/g, '・')
+                .replace(/\\text\{([^}]*)\}/g, '$1')
+                .replace(/\\mathrm\{([^}]*)\}/g, '$1')
+                .replace(/\\left|\\right/g, '')
+                .replace(/\\[,;! ]/g, ' ')
+                .replace(/~/g, ' ')
+                .replace(/m\^\{?3\}?/g, 'm³')
+                .replace(/\s+/g, ' ')
+                .trim();
+        };
+        return text
+            .replace(/\$\$([\s\S]*?)\$\$/g, (_, body) => formatMathBody(body))
+            .replace(/\$([^$\n]+?)\$/g, (_, body) => formatMathBody(body))
+            .replace(/\\times/g, '×')
+            .replace(/\\div/g, '÷')
+            .replace(/\\approx/g, '約')
+            .replace(/\\pm/g, '±');
+    }
+
     function getUnifiedConditions() {
         const forestType = document.getElementById("forestTypeSelect").value;
         const speciesSelect = document.getElementById("treeSpeciesSelect");
@@ -1237,7 +1265,7 @@ ${COMMON_GRADE_RULES}
     }
 
     // ==========================================
-    // Gemini API 呼び出し基盤 (2.5-flash除外・429/503自動リトライ付き)
+    // Gemini API 呼び出し基盤 (Hydrogen優先・429/503自動リトライ付き)
     // ==========================================
     const MODEL_CANDIDATES = ["gemini-4-hydrogen", "gemini-3.8-flash"];
 
@@ -1351,7 +1379,6 @@ ${COMMON_GRADE_RULES}
             .replace(/\{age_class\}/g, cond.ageClassText)
             .replace(/\{conditions_block\}/g, cond.block);
 
-        // ユーザーがカスタム編集して {conditions_block} を消している場合は末尾へ自動追記
         if (!document.getElementById('photo-prompt-input').value.includes('{conditions_block}')) {
             promptText += `\n\n【現地情報】\n${cond.block}`;
         }
@@ -1393,12 +1420,14 @@ ${COMMON_GRADE_RULES}
                 updateTimerUI();
             });
 
+            const cleanedText = cleanLatexMath(result.text);
+
             lastUsedModel = result.usedModel;
-            lastRawMarkdown = `【与件・現地情報】\n${cond.block}\n${result.text}`;
-            lastDualGrades = extractDualGrades(result.text);
+            lastRawMarkdown = `【与件・現地情報】\n${cond.block}\n${cleanedText}`;
+            lastDualGrades = extractDualGrades(cleanedText);
             renderDualGradeSummary(lastDualGrades);
 
-            const formattedMd = result.text.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+            const formattedMd = cleanedText.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
             lastAnalysisHtml = marked.parse(formattedMd);
 
             resultArea.innerHTML = `
@@ -1551,7 +1580,6 @@ ${COMMON_GRADE_RULES}
         const docTitle = isProposal ? "森林施業提案書" : "丸太材質別出材割合 推定レポート（ランク分）";
         const areaText = isProposal ? `<strong>${lastRunAreaHa} ha</strong>` : "未指定（ランク分モード）";
 
-        // ビジュアル枠の自動構築（地図＋選択写真1〜3枚）
         const visualBoxes = [];
         if (mapImgUrl) {
             visualBoxes.push(`
@@ -1625,7 +1653,6 @@ ${COMMON_GRADE_RULES}
         const filePrefix = isProposal ? "森林施業提案書" : "ランク分推定レポート";
         const areaText = isProposal ? `<b>${lastRunAreaHa} ha</b>` : "未指定（ランク分モード）";
 
-        // Word崩れ防止のため、ビジュアルは2列ずつテーブル配置
         const visualItems = [];
         if (mapImgUrl) visualItems.push({ title: "【対象区域図】", src: mapImgUrl });
         for (const p of activePhotos) {
@@ -1656,7 +1683,6 @@ ${COMMON_GRADE_RULES}
             visualsTableHtml += `</table>`;
         }
 
-        // Word用2パターン比較サマリーテーブル
         let compareWordHtml = "";
         if (lastDualGrades) {
             const d = lastDualGrades;
