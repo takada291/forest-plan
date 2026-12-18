@@ -468,7 +468,7 @@
 <body>
 
 <div id="controls">
-    <span class="app-title">🌲 施業提案 v3.4</span>
+    <span class="app-title">🌲 施業提案 v3.4.1</span>
     <input type="password" id="geminiApiKey" placeholder="Gemini APIキー" style="width: 110px;">
 
     <div class="filter-group">
@@ -1101,7 +1101,7 @@ ${COMMON_GRADE_RULES}
         kml += '<kml xmlns="http://www.opengis.net/kml/2.2">\n';
         kml += '  <Document>\n';
         kml += '    <name>施業提案エリア</name>\n';
-        kml += '    <description>施業提案アプリ(v3.4)から出力されたデータ</description>\n';
+        kml += '    <description>施業提案アプリ(v3.4.1)から出力されたデータ</description>\n';
         
         layers.forEach(layer => {
             const latlngs = layer.getLatLngs()[0];
@@ -2870,8 +2870,7 @@ ${COMMON_GRADE_RULES}
                     <th>施業・被害</th><td>${escapeHtml(cond.condStr)}</td>
                 </tr>
                 ${cond.rindoPdfText ? `<tr><th>周辺路網(OSM)</th><td colspan="3">${escapeHtml(cond.rindoPdfText)}</td></tr>` : ''}
-                ${cond.rindoPdfText ? `<tr><th>周辺路網(OSM)</th><td colspan="3">${escapeHtml(cond.rindoPdfText)}</td></tr>` : ''}
-        ${cond.memo ? `<tr><th>補足メモ</th><td colspan="3">${escapeHtml(cond.memo)}</td></tr>` : ''}
+                ${cond.memo ? `<tr><th>補足メモ</th><td colspan="3">${escapeHtml(cond.memo)}</td></tr>` : ''}
             </table>
             <div class="report-visuals">${visualBoxes.join('')}</div>
             ${buildCompareHtmlForPrint(lastDualGrades)}
@@ -3008,6 +3007,7 @@ ${COMMON_GRADE_RULES}
             <th>施業・被害</th>
             <td>${escapeHtml(cond.condStr)}</td>
         </tr>
+        ${cond.rindoPdfText ? `<tr><th>周辺路網(OSM)</th><td colspan="3">${escapeHtml(cond.rindoPdfText)}</td></tr>` : ''}
         ${cond.memo ? `<tr><th>補足メモ</th><td colspan="3">${escapeHtml(cond.memo)}</td></tr>` : ''}
     </table>
 
